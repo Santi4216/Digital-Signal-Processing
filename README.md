@@ -4,7 +4,7 @@ Real-time orientation estimation and 3D visualization for an MPU6050 IMU. An ESP
 
 This project was developed as a team project for a Digital Signal Processing course at Universidad Militar Nueva Granada (Mechatronics Engineering) by David Santiago García Suárez and Isabella De La Ossa. David started the code development; both authors tested the software and co-wrote the course technical report.
 
-The original version of the code is the one described in that report. This repository contains a later version that was refactored and extended independently by David Santiago García Suárez after the course (calibration logic, error handling, English documentation and a timestamped serial protocol).
+The original version of the code, tagged [`v1.0-course`](https://github.com/Santi4216/Digital-Signal-Processing/tree/v1.0-course), is the one described in the course technical report ([`docs/Technical_Report_v1_ES.pdf`](docs/Technical_Report_v1_ES.pdf), written in Spanish). The current version in this repository was refactored and extended independently by David Santiago García Suárez after the course (calibration logic, error handling, English documentation and a timestamped serial protocol), so it differs from what the report describes.
 
 ## Features
 
@@ -73,6 +73,9 @@ ax,ay,az,gx,gy,gz,timestamp_us
 │   └── IMU_ESP32.ino                  # ESP32 firmware
 ├── python_gui/
 │   └── EulerAngles_MPUInterface.py    # Desktop application
+├── docs/
+│   └── Technical_Report_v1_ES.pdf     # Course report (Spanish), describes v1.0-course
+├── LICENSE
 └── README.md
 ```
 
@@ -100,6 +103,10 @@ ax,ay,az,gx,gy,gz,timestamp_us
 ## Tech stack
 
 Python 3 · PyQt5 · PyQtGraph · PyOpenGL · NumPy · PySerial · ESP32-WROOM-32 (C++/Arduino) · MPU6050 (I2C)
+
+## License
+
+Released under the MIT License (see [LICENSE](LICENSE)). The technical report in `docs/` is provided for reference.
 
 ## Authors
 
