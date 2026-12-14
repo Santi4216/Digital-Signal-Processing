@@ -618,10 +618,19 @@ class IMUSimulator(QMainWindow):
         self.port_combo = QComboBox()
         self.port_combo.setMinimumWidth(120)
         self.port_combo.setMinimumHeight(32)
-        self.port_combo.setStyleSheet("font-size: 14px; padding: 4px 8px;")
+        # Explicit colors: the native Windows style would otherwise draw white boxes.
+        self.port_combo.setStyleSheet(
+            "QComboBox { font-size: 14px; padding: 4px 8px; color: #ffffff; background: #2d2d3c; "
+            "border: 1px solid #555; border-radius: 4px; } "
+            "QComboBox QAbstractItemView { background: #23233a; color: #ffffff; "
+            "selection-background-color: #2a82da; }")
         self.refresh_ports()
 
-        button_style = "font-size: 14px; font-weight: bold; padding: 4px 8px;"
+        button_style = (
+            "QPushButton { font-size: 14px; font-weight: bold; padding: 4px 8px; color: #ffffff; "
+            "background: #2d2d3c; border: 1px solid #555; border-radius: 4px; } "
+            "QPushButton:hover { background: #3a3a52; } "
+            "QPushButton:pressed { background: #23233a; }")
         self.refresh_btn = QPushButton("Refresh Ports")
         self.connect_btn = QPushButton("Connect")
         self.calibrate_btn = QPushButton("Recalibrate")
