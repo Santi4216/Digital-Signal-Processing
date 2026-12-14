@@ -6,6 +6,14 @@ This project was developed as a team project for a Digital Signal Processing cou
 
 The original version of the code, tagged [`v1.0-course`](https://github.com/Santi4216/Digital-Signal-Processing/tree/v1.0-course), is the one described in the course technical report ([`docs/Technical_Report_v1_ES.pdf`](docs/Technical_Report_v1_ES.pdf), written in Spanish). The current version in this repository was refactored and extended independently by David Santiago García Suárez after the course (calibration logic, error handling, English documentation and a timestamped serial protocol), so it differs from what the report describes.
 
+## Screenshots
+
+Captured from the real application window fed with **simulated data** (no hardware connected), using the replay described in [Testing without hardware](#testing-without-hardware).
+
+![Euler angles tab and 3D aircraft, simulated data](docs/screenshot_simulated_euler.png)
+
+![Gyroscope tab and 3D aircraft, simulated data](docs/screenshot_simulated_gyro.png)
+
 ## Features
 
 **Signal processing**
@@ -82,7 +90,9 @@ ax,ay,az,gx,gy,gz,timestamp_us
 │       ├── Wire.h
 │       └── sim_main.cpp
 ├── docs/
-│   └── Technical_Report_v1_ES.pdf     # Course report (Spanish), describes v1.0-course
+│   ├── Technical_Report_v1_ES.pdf     # Course report (Spanish), describes v1.0-course
+│   ├── screenshot_simulated_euler.png # Screenshot with simulated data
+│   └── screenshot_simulated_gyro.png  # Screenshot with simulated data
 ├── LICENSE
 └── README.md
 ```
