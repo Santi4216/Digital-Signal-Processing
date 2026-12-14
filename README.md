@@ -93,6 +93,7 @@ ax,ay,az,gx,gy,gz,timestamp_us
 │   ├── Technical_Report_v1_ES.pdf     # Course report (Spanish), describes v1.0-course
 │   ├── screenshot_simulated_euler.png # Screenshot with simulated data
 │   └── screenshot_simulated_gyro.png  # Screenshot with simulated data
+├── requirements.txt
 ├── LICENSE
 └── README.md
 ```
@@ -101,7 +102,7 @@ ax,ay,az,gx,gy,gz,timestamp_us
 
 1. **Install the Python dependencies**
    ```bash
-   pip install PyQt5 pyqtgraph pyopengl numpy pyserial
+   pip install -r requirements.txt
    ```
 2. **Flash the firmware.** Open `IMU_ESP32/IMU_ESP32.ino` in the Arduino IDE with ESP32 board support installed, select your ESP32 board and port, and upload.
 3. **Place the sensor flat and still.** The firmware calibrates for a few seconds at startup. Opening the serial port usually resets ESP32 boards, so this happens each time the application connects.
