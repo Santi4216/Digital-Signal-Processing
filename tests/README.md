@@ -18,6 +18,7 @@ python tests/run_tests.py
 | `--source firmware` | Compile `IMU_ESP32/IMU_ESP32.ino` against the simulated sensor (needs `g++`, `clang++` or `c++`) |
 | `--source python` | Use the pure-Python generator (works on any computer, no compiler needed) |
 | `--gui` | Also run the real application window fed through a fake serial port (needs a display) |
+| `--show` | With `--gui`: display the window while the simulated data is replayed (about 10 s), so you can watch it |
 
 On Linux without a screen, run the GUI test with `xvfb-run -a python tests/run_tests.py --gui`.
 The exit code is `0` when every check passes and `1` otherwise.

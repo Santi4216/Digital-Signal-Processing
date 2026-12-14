@@ -305,6 +305,7 @@ class Enhanced3DWidget(gl.GLViewWidget):
     """
 
     AXIS_LENGTH = 3.5
+    MODEL_SCALE = 0.7   # Size of the airplane relative to the world axes and grid
 
     def __init__(self):
         super().__init__()
@@ -361,87 +362,123 @@ class Enhanced3DWidget(gl.GLViewWidget):
         return gl.GLLinePlotItem(pos=points, color=color, width=3, mode='lines')
 
     @staticmethod
-    def _make_mesh(vertices, faces, rgb, alpha=0.9):
-        """Create a uniformly colored mesh with dark edges."""
-        colors = np.empty((len(vertices), 4))
-        colors[:, :3] = rgb
-        colors[:, 3] = alpha
-        return gl.GLMeshItem(vertexes=vertices, faces=faces, vertexColors=colors,
-                             smooth=True, drawEdges=True,
-                             edgeColor=(0.1, 0.1, 0.1, 1))
+    def _make_mesh(vertices, faces, rgb, alpha=1.0, smooth=False):
+        """Create a lit, uniformly colored mesh.
+
+        Face winding is corrected so every normal points away from the mesh centre,
+        which keeps the shading consistent (all parts here are roughly convex).
+        """
+        vertices = np.asarray(vertices, dtype=float) * Enhanced3DWidget.MODEL_SCALE
+        faces = np.asarray(faces, dtype=int).copy()
+        centre = vertices.mean(axis=0)
+        tri = vertices[faces]
+        normals = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+        outward = tri.mean(axis=1) - centre
+        flip = np.einsum('ij,ij->i', normals, outward) < 0
+        faces[flip] = faces[flip][:, [0, 2, 1]]
+        mesh_data = gl.MeshData(vertexes=vertices, faces=faces)
+        return gl.GLMeshItem(meshdata=mesh_data, color=(*rgb, alpha), smooth=smooth,
+                             shader='balloon', drawEdges=False, glOptions='opaque')
+
+    @staticmethod
+    def _revolve(profile, center=(0.0, 0.0, 0.0), z_scale=1.0, segments=20):
+        """Surface of revolution around the Y axis from (y, radius) pairs (nose to tail).
+
+        Returns (vertices, faces). A radius of 0 at the first/last point closes the tip.
+        """
+        angles = np.linspace(0, 2 * np.pi, segments, endpoint=False)
+        verts, rings = [], []
+        for y, radius in profile:
+            if radius <= 1e-9:
+                rings.append([len(verts)])
+                verts.append([center[0], center[1] + y, center[2]])
+            else:
+                rings.append(list(range(len(verts), len(verts) + segments)))
+                for ang in angles:
+                    verts.append([center[0] + radius * np.cos(ang),
+                                  center[1] + y,
+                                  center[2] + radius * np.sin(ang) * z_scale])
+        faces = []
+        for r0, r1 in zip(rings[:-1], rings[1:]):
+            for i in range(segments):
+                j = (i + 1) % segments
+                if len(r0) == 1:
+                    faces.append([r0[0], r1[j], r1[i]])
+                elif len(r1) == 1:
+                    faces.append([r0[i], r0[j], r1[0]])
+                else:
+                    faces.append([r0[i], r0[j], r1[j]])
+                    faces.append([r0[i], r1[j], r1[i]])
+        return np.array(verts), np.array(faces)
+
+    @staticmethod
+    def _prism(outline, z_bottom, z_top):
+        """Extrude a convex 2D outline (x, y) between two heights into a closed solid."""
+        n = len(outline)
+        bottom = [[x, y, z_bottom] for x, y in outline]
+        top = [[x, y, z_top] for x, y in outline]
+        verts = np.array(bottom + top, dtype=float)
+        faces = []
+        for i in range(1, n - 1):                      # triangle fans for the two caps
+            faces.append([0, i, i + 1])
+            faces.append([n, n + i, n + i + 1])
+        for i in range(n):                             # side walls
+            j = (i + 1) % n
+            faces.append([i, j, n + j])
+            faces.append([i, n + j, n + i])
+        return verts, np.array(faces)
 
     def _create_airplane_model(self):
-        """Build the airplane (fuselage, wings, tails) and its body axes."""
-        # --- Fuselage ---
-        fuselage_vertices = np.array([
-            [0, 1.5, 0], [-0.15, 1.2, 0], [0.15, 1.2, 0],
-            [-0.15, 1.2, 0.1], [0.15, 1.2, 0.1],
-            [-0.2, 0.5, 0], [0.2, 0.5, 0],
-            [-0.2, 0.5, 0.15], [0.2, 0.5, 0.15],
-            [-0.15, -0.8, 0], [0.15, -0.8, 0],
-            [-0.15, -0.8, 0.1], [0.15, -0.8, 0.1],
-            [0, -1.2, 0.05],
-        ])
-        fuselage_faces = np.array([
-            [0, 1, 3], [0, 3, 4], [0, 4, 2], [0, 2, 1],
-            [1, 2, 6], [1, 6, 5], [2, 4, 8], [2, 8, 6],
-            [3, 7, 8], [3, 8, 4], [1, 5, 7], [1, 7, 3],
-            [5, 6, 10], [5, 10, 9], [6, 8, 12], [6, 12, 10],
-            [7, 11, 12], [7, 12, 8], [5, 9, 11], [5, 11, 7],
-            [9, 10, 13], [10, 12, 13], [12, 11, 13], [11, 9, 13],
-        ])
+        """Build a lit airplane (fuselage, canopy, swept wings, tail, engines)."""
+        white, dark_glass = (0.92, 0.94, 0.97), (0.10, 0.22, 0.40)
+        accent, engine_grey = (0.90, 0.25, 0.15), (0.35, 0.37, 0.42)
 
-        # --- Main wings ---
-        wing_vertices = np.array([
-            [-0.2, 0.5, 0.1], [-1.5, 0.2, 0.1],
-            [-0.2, 0.3, 0.1], [-1.3, 0.0, 0.1],
-            [-0.2, 0.5, 0.15], [-1.5, 0.2, 0.12],
-            [-0.2, 0.3, 0.15], [-1.3, 0.0, 0.12],
-            [0.2, 0.5, 0.1], [1.5, 0.2, 0.1],
-            [0.2, 0.3, 0.1], [1.3, 0.0, 0.1],
-            [0.2, 0.5, 0.15], [1.5, 0.2, 0.12],
-            [0.2, 0.3, 0.15], [1.3, 0.0, 0.12],
-        ])
-        wing_faces = np.array([
-            [0, 1, 3], [0, 3, 2], [4, 5, 7], [4, 7, 6],
-            [0, 4, 5], [0, 5, 1], [2, 6, 7], [2, 7, 3],
-            [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3],
-            [8, 9, 11], [8, 11, 10], [12, 13, 15], [12, 15, 14],
-            [8, 12, 13], [8, 13, 9], [10, 14, 15], [10, 15, 11],
-            [8, 10, 14], [8, 14, 12], [9, 13, 15], [9, 15, 11],
-        ])
+        # Fuselage: (y, radius) from nose to tail; the nose cone is pointed and the tail tapers.
+        fuselage = self._revolve([(1.65, 0.0), (1.55, 0.07), (1.35, 0.15), (1.0, 0.21),
+                                  (0.3, 0.23), (-0.5, 0.20), (-1.0, 0.13), (-1.35, 0.06),
+                                  (-1.45, 0.0)], center=(0, 0, 0.0), z_scale=0.95)
+        canopy = self._revolve([(1.15, 0.0), (1.05, 0.08), (0.80, 0.13), (0.45, 0.12),
+                                (0.25, 0.0)], center=(0, 0, 0.14), z_scale=0.8)
 
-        # --- Vertical stabilizer ---
-        tail_vertices = np.array([
-            [-0.05, -0.8, 0.1], [0.05, -0.8, 0.1],
-            [-0.05, -0.6, 0.1], [0.05, -0.6, 0.1],
-            [0, -1.0, 0.5],
-        ])
-        tail_faces = np.array([[0, 1, 4], [1, 3, 4], [3, 2, 4], [2, 0, 4]])
+        # Swept, tapered wings (outline points are (x, y)); mirrored for the left side.
+        right_wing = [(0.18, 0.55), (1.65, -0.30), (1.65, -0.55), (0.18, -0.40)]
+        left_wing = [(-x, y) for x, y in reversed(right_wing)]
+        right_tail = [(0.10, -0.95), (0.70, -1.25), (0.70, -1.42), (0.10, -1.32)]
+        left_tail = [(-x, y) for x, y in reversed(right_tail)]
 
-        # --- Horizontal stabilizer ---
-        h_stab_vertices = np.array([
-            [-0.6, -0.9, 0.05], [-0.6, -1.1, 0.05],
-            [0.6, -0.9, 0.05], [0.6, -1.1, 0.05],
-            [-0.05, -0.9, 0.05], [0.05, -0.9, 0.05],
-            [-0.05, -1.1, 0.05], [0.05, -1.1, 0.05],
-        ])
-        h_stab_faces = np.array([[0, 1, 6], [0, 6, 4], [2, 3, 7], [2, 7, 5]])
+        # Vertical fin: extrude in X using a (y, z) outline.
+        fin_yz = [(-0.65, 0.12), (-1.22, 0.78), (-1.40, 0.78), (-1.35, 0.12)]
+        fin_v = np.array([[x, y, z] for x in (-0.03, 0.03) for y, z in fin_yz], dtype=float)
+        fin_f = []
+        m = len(fin_yz)
+        for i in range(1, m - 1):
+            fin_f += [[0, i, i + 1], [m, m + i, m + i + 1]]
+        for i in range(m):
+            j = (i + 1) % m
+            fin_f += [[i, j, m + j], [i, m + j, m + i]]
 
         parts = [
-            self._make_mesh(fuselage_vertices, fuselage_faces, [0.2, 0.5, 0.9]),
-            self._make_mesh(wing_vertices, wing_faces, [0.9, 0.2, 0.2]),
-            self._make_mesh(tail_vertices, tail_faces, [0.9, 0.7, 0.1]),
-            self._make_mesh(h_stab_vertices, h_stab_faces, [0.9, 0.7, 0.1]),
+            self._make_mesh(*fuselage, white, smooth=True),
+            self._make_mesh(*canopy, dark_glass, smooth=True),
+            self._make_mesh(*self._prism(right_wing, -0.02, 0.03), accent),
+            self._make_mesh(*self._prism(left_wing, -0.02, 0.03), accent),
+            self._make_mesh(*self._prism(right_tail, 0.0, 0.025), accent),
+            self._make_mesh(*self._prism(left_tail, 0.0, 0.025), accent),
+            self._make_mesh(fin_v, np.array(fin_f), accent),
         ]
+        for side in (-1, 1):                                    # one engine under each wing
+            engine = self._revolve([(0.45, 0.0), (0.40, 0.07), (0.30, 0.09), (-0.15, 0.09),
+                                    (-0.25, 0.05), (-0.28, 0.0)],
+                                   center=(side * 0.62, 0.0, -0.08))
+            parts.append(self._make_mesh(*engine, engine_grey, smooth=True))
 
         # --- Airplane body axes ---
         body_axes = [
-            gl.GLLinePlotItem(pos=np.array([[-1.8, 0.3, 0.1], [1.8, 0.3, 0.1]]),
+            gl.GLLinePlotItem(pos=self.MODEL_SCALE * np.array([[-1.8, 0.3, 0.1], [1.8, 0.3, 0.1]]),
                               color=(1, 0, 0, 1), width=4),
-            gl.GLLinePlotItem(pos=np.array([[0, -1.5, 0.1], [0, 1.8, 0.1]]),
+            gl.GLLinePlotItem(pos=self.MODEL_SCALE * np.array([[0, -1.5, 0.1], [0, 1.8, 0.1]]),
                               color=(0, 1, 0, 1), width=4),
-            gl.GLLinePlotItem(pos=np.array([[0, 0.3, -0.3], [0, 0.3, 0.8]]),
+            gl.GLLinePlotItem(pos=self.MODEL_SCALE * np.array([[0, 0.3, -0.3], [0, 0.3, 0.8]]),
                               color=(0, 0, 1, 1), width=4),
         ]
 

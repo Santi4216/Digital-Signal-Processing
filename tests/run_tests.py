@@ -27,6 +27,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import time
 from collections import deque
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -273,7 +274,7 @@ class FakeSerial:
 _QT_APP = None
 
 
-def check_gui(rep, gui, sc, lines):
+def check_gui(rep, gui, sc, lines, show=False):
     rep.section("4. GUI (real window, fake serial port)")
     try:
         from PyQt5.QtWidgets import QApplication
@@ -308,8 +309,16 @@ def check_gui(rep, gui, sc, lines):
     window.serial_port = FakeSerial(chunks)
     errors = []
     try:
+        if show:                                                   # watch the replay in a real window
+            window.show()
+        step = 0
         while window.serial_port.chunks:
             window.read_serial_data()
+            step += 1
+            if show and step % 4 == 0:
+                window.update_display()
+                app.processEvents()
+                time.sleep(0.02)
         window.update_display()
         app.processEvents()
     except Exception as exc:
@@ -336,6 +345,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--source", choices=("auto", "firmware", "python"), default="auto",
                         help="serial data source: real firmware in simulation, or the Python generator")
+    parser.add_argument("--show", action="store_true",
+                        help="with --gui: display the window while the simulated data is replayed (~10 s)")
     parser.add_argument("--gui", action="store_true", help="also run the real GUI window (needs a display)")
     args = parser.parse_args()
 
@@ -367,7 +378,7 @@ def main():
     rows = check_stream(rep, gui, scenario, lines, info, source)
     check_processing(rep, gui, scenario, rows)
     if args.gui:
-        check_gui(rep, gui, scenario, lines)
+        check_gui(rep, gui, scenario, lines, show=args.show)
 
     print("\nMeasured values")
     for label, value in rep.metrics:
