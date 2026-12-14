@@ -1,8 +1,8 @@
 /*
  * ESP32 + MPU6050 IMU Sensor
- * High-frequency data streaming for Python visualization
+ * High-frequency data streaming (100 Hz) for Python 3D visualization
  * 
- * Conexiones:
+ * Connections:
  * MPU6050 VCC  -> ESP32 3.3V
  * MPU6050 GND  -> ESP32 GND
  * MPU6050 SCL  -> ESP32 GPIO22
@@ -23,10 +23,10 @@
 #define ACCEL_CONFIG 0x1C
 
 // Conversion factors
-#define ACCEL_SCALE 16384.0  // Para ±2g
-#define GYRO_SCALE  131.0    // Para ±250°/s
+#define ACCEL_SCALE 16384.0  // For ±2g
+#define GYRO_SCALE  131.0    // For ±250°/s
 
-// Timing
+// Timing configuration
 unsigned long lastTime = 0;
 const int SAMPLE_RATE = 100; // Hz
 const int SAMPLE_PERIOD = 1000 / SAMPLE_RATE; // ms
@@ -36,21 +36,21 @@ int16_t ax_raw, ay_raw, az_raw;
 int16_t gx_raw, gy_raw, gz_raw;
 int16_t temperature_raw;
 
-// Calibration offsets (adjust after calibration)
+// Calibration offsets
 float ax_offset = 0, ay_offset = 0, az_offset = 0;
 float gx_offset = 0, gy_offset = 0, gz_offset = 0;
 
 void setup() {
   Serial.begin(115200);
-  Wire.begin(21, 22); // SDA, SCL
-  Wire.setClock(400000); // 400kHz I2C
+  Wire.begin(21, 22);    // SDA, SCL
+  Wire.setClock(400000); // 400kHz Fast Mode I2C
   
   delay(100);
   
-  // Initialize MPU6050
+  // Initialize MPU6050 registers
   initMPU6050();
   
-  // Calibration (optional - keep sensor still)
+  // Startup bias calibration (keep sensor flat and stationary)
   Serial.println("Calibrating... Keep sensor still!");
   calibrateSensor();
   Serial.println("Calibration complete!");
@@ -64,46 +64,40 @@ void loop() {
   if (currentTime - lastTime >= SAMPLE_PERIOD) {
     lastTime = currentTime;
     
-    // Read sensor data
+    // Read raw sensor registers
     readMPU6050();
     
-    // Convert to real units
-    float ax = (ax_raw / ACCEL_SCALE) - ax_offset; // g
+    // Convert raw values to physical units (g and °/s)
+    float ax = (ax_raw / ACCEL_SCALE) - ax_offset;
     float ay = (ay_raw / ACCEL_SCALE) - ay_offset;
     float az = (az_raw / ACCEL_SCALE) - az_offset;
     
-    float gx = (gx_raw / GYRO_SCALE) - gx_offset; // °/s
+    float gx = (gx_raw / GYRO_SCALE) - gx_offset;
     float gy = (gy_raw / GYRO_SCALE) - gy_offset;
     float gz = (gz_raw / GYRO_SCALE) - gz_offset;
     
-    // Send data in CSV format: ax,ay,az,gx,gy,gz
-    Serial.print(ax, 4);
-    Serial.print(",");
-    Serial.print(ay, 4);
-    Serial.print(",");
-    Serial.print(az, 4);
-    Serial.print(",");
-    Serial.print(gx, 4);
-    Serial.print(",");
-    Serial.print(gy, 4);
-    Serial.print(",");
+    // Stream data in CSV format: ax,ay,az,gx,gy,gz
+    Serial.print(ax, 4); Serial.print(",");
+    Serial.print(ay, 4); Serial.print(",");
+    Serial.print(az, 4); Serial.print(",");
+    Serial.print(gx, 4); Serial.print(",");
+    Serial.print(gy, 4); Serial.print(",");
     Serial.println(gz, 4);
   }
 }
 
 void initMPU6050() {
-  // Wake up MPU6050
+  // Wake up MPU6050 from sleep mode
   writeRegister(PWR_MGMT_1, 0x00);
   delay(100);
   
-  // Configure DLPF (Digital Low Pass Filter)
-  // DLPF_CFG = 3 -> Bandwidth ~44Hz
+  // Configure Digital Low Pass Filter (DLPF_CFG = 3 -> ~44Hz bandwidth)
   writeRegister(CONFIG, 0x03);
   
-  // Configure Gyroscope (±250 °/s)
+  // Set Gyroscope full-scale range to ±250 °/s
   writeRegister(GYRO_CONFIG, 0x00);
   
-  // Configure Accelerometer (±2g)
+  // Set Accelerometer full-scale range to ±2g
   writeRegister(ACCEL_CONFIG, 0x00);
   
   delay(100);
@@ -120,7 +114,7 @@ void readMPU6050() {
   ay_raw = (Wire.read() << 8) | Wire.read();
   az_raw = (Wire.read() << 8) | Wire.read();
   
-  // Skip temperature (2 bytes)
+  // Read temperature (2 bytes - unused)
   temperature_raw = (Wire.read() << 8) | Wire.read();
   
   // Read gyroscope (6 bytes)
@@ -147,14 +141,14 @@ void calibrateSensor() {
     delay(3);
   }
   
-  // Calculate offsets
-  ax_offset = (ax_sum / samples) / ACCEL_SCALE;
-  ay_offset = (ay_sum / samples) / ACCEL_SCALE;
-  az_offset = ((az_sum / samples) / ACCEL_SCALE) - 1.0; // -1g gravity
+  // Calculate floating-point bias offsets
+  ax_offset = (float)ax_sum / (samples * ACCEL_SCALE);
+  ay_offset = (float)ay_sum / (samples * ACCEL_SCALE);
+  az_offset = ((float)az_sum / (samples * ACCEL_SCALE)) - 1.0; // Compensate 1g gravity on Z-axis
   
-  gx_offset = (gx_sum / samples) / GYRO_SCALE;
-  gy_offset = (gy_sum / samples) / GYRO_SCALE;
-  gz_offset = (gz_sum / samples) / GYRO_SCALE;
+  gx_offset = (float)gx_sum / (samples * GYRO_SCALE);
+  gy_offset = (float)gy_sum / (samples * GYRO_SCALE);
+  gz_offset = (float)gz_sum / (samples * GYRO_SCALE);
 }
 
 void writeRegister(uint8_t reg, uint8_t value) {
