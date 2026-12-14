@@ -25,8 +25,14 @@ Processing pipeline:
 """
 
 import math
+import os
 import sys
 from collections import deque
+
+# pyqtgraph picks whichever Qt binding it finds first (PyQt6/PySide6 before PyQt5).
+# This application uses PyQt5, so pin pyqtgraph to it; otherwise a machine that also
+# has PyQt6 or PySide6 installed crashes with "Must construct a QApplication...".
+os.environ.setdefault("PYQTGRAPH_QT_LIB", "PyQt5")
 
 import numpy as np
 import pyqtgraph as pg

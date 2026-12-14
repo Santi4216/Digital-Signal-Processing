@@ -270,6 +270,9 @@ class FakeSerial:
         pass
 
 
+_QT_APP = None
+
+
 def check_gui(rep, gui, sc, lines):
     rep.section("4. GUI (real window, fake serial port)")
     try:
@@ -281,7 +284,11 @@ def check_gui(rep, gui, sc, lines):
             and not os.environ.get("WAYLAND_DISPLAY") and not os.environ.get("QT_QPA_PLATFORM")):
         rep.skip("GUI", "no display; on Linux run: xvfb-run -a python tests/run_tests.py --gui")
         return
-    app = QApplication.instance() or QApplication(sys.argv[:1])
+    global _QT_APP
+    _QT_APP = QApplication.instance()
+    if _QT_APP is None:
+        _QT_APP = QApplication(sys.argv[:1])      # module-level reference: must outlive every widget
+    app = _QT_APP
     try:
         window = gui.IMUSimulator()
     except Exception as exc:                                    # e.g. no OpenGL support
