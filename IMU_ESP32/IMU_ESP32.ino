@@ -1,16 +1,16 @@
 /*
- * ESP32 + MPU6050 IMU Sensor
- * High-frequency data streaming (100 Hz) for Python 3D visualization
- * 
- * Connections:
+ESP32 + MPU6050 IMU Sensor
+High-frequency data streaming (100 Hz) for Python 3D visualization
+
+ Connections:
  * MPU6050 VCC  -> ESP32 3.3V
  * MPU6050 GND  -> ESP32 GND
  * MPU6050 SCL  -> ESP32 GPIO22
  * MPU6050 SDA  -> ESP32 GPIO21
+ 
  */
 
 #include <Wire.h>
-
 // MPU6050 I2C Address
 #define MPU6050_ADDR 0x68
 
