@@ -565,7 +565,7 @@ class IMUSimulator(QMainWindow):
         main_layout.addWidget(splitter, stretch=1)
 
     def create_control_panel(self):
-        panel = QGroupBox("Connection & Control")
+        panel = QGroupBox("Connection && Control")
         panel.setStyleSheet(
             "QGroupBox { font-size: 14px; font-weight: bold; color: #aaa; border: 1.5px solid #aaa; "
             "border-radius: 6px; margin-top: 8px; } "
