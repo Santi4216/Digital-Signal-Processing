@@ -1,0 +1,28 @@
+# Sensor motion scenario for the simulated-hardware tests.
+#
+# The simulated sensor starts flat (Z axis up). Each data line is one motion segment:
+#     duration_s  gx_dps  gy_dps  gz_dps
+# Only one axis moves at a time, so roll, pitch and yaw are the plain integral of
+# gx, gy and gz. The ground truth used by the tests is computed from this file.
+
+2 0 0 0       # still: the auto-calibration must complete here
+1 30 0 0      # roll  +30 deg
+2 0 0 0       # hold
+1 -30 0 0     # roll  -30 deg (back to 0)
+1 0 0 0       # still
+1 0 20 0      # pitch +20 deg
+2 0 0 0       # hold
+1 0 -20 0     # pitch -20 deg (back to 0)
+1 0 0 0       # still
+1 0 0 90      # yaw   +90 deg
+1 0 0 0       # hold
+1 0 0 -90     # yaw   -90 deg (back to 0)
+1 0 0 0       # still
+
+# Simulated I2C failure: reads between these stream times (seconds) fail.
+# The firmware must skip those samples instead of sending garbage.
+i2c_fail 5.0 5.05
+
+# Request a recalibration at this stream time (seconds). The sensor is still and
+# rolled +30 deg here, so the new zero reference must become that pose.
+recalibrate 3.2

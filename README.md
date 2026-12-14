@@ -73,6 +73,14 @@ ax,ay,az,gx,gy,gz,timestamp_us
 │   └── IMU_ESP32.ino                  # ESP32 firmware
 ├── python_gui/
 │   └── EulerAngles_MPUInterface.py    # Desktop application
+├── tests/                             # Simulated-hardware test suite (no board needed)
+│   ├── README.md
+│   ├── run_tests.py
+│   ├── scenario.txt
+│   ├── sensor_model.py
+│   └── firmware_sim/
+│       ├── Wire.h
+│       └── sim_main.cpp
 ├── docs/
 │   └── Technical_Report_v1_ES.pdf     # Course report (Spanish), describes v1.0-course
 ├── LICENSE
@@ -93,9 +101,38 @@ ax,ay,az,gx,gy,gz,timestamp_us
    ```
 5. Select the serial port, click **Connect**, and keep the IMU still until the status banner shows that calibration is complete.
 
+## Testing without hardware
+
+The repository includes a **simulated ESP32 + MPU6050**, a development tool for testing the software when no board is at hand. It compiles the real, unmodified firmware on a normal computer against a simulated sensor with a known motion, then checks the serial stream, the filters and (optionally) the GUI against the ground truth.
+
+```bash
+python tests/run_tests.py          # parser, serial stream and signal processing
+python tests/run_tests.py --gui    # also drives the real window (needs a display; on Linux: xvfb-run -a ...)
+```
+
+Details, options and limits are in [`tests/README.md`](tests/README.md). The simulation does **not** replace testing with the real sensor.
+
+## Results (simulated)
+
+Default scenario, real firmware running against the simulated sensor (`--source firmware --gui`: 29 of 29 checks passed):
+
+| Check | Result |
+|-------|--------|
+| Sample rate | 100.00 Hz (mean period 10.000 ms) |
+| Malformed data lines | 0 of 1645 |
+| Simulated I2C failure | 5 samples skipped, 60 ms gap visible in the timestamps |
+| Auto-calibration | complete after 0.49 s |
+| Recalibration | complete after 0.56 s |
+| Max angle error at rest | roll 0.14°, pitch 0.09°, yaw 0.03° |
+| Max angle error while rotating (up to 30 °/s roll, 20 °/s pitch, 90 °/s yaw) | roll 3.4°, pitch 1.8°, yaw 7.8° |
+
+These numbers come from **simulated data**, not from the physical board. They show that the software behaves as designed; real-sensor performance has not been measured yet.
+
 ## Known limitations
 
 - **Yaw drifts over time.** It is obtained by integrating the gyroscope only, because the MPU6050 has no magnetometer. It is relative to the starting pose.
+- **Filter delay during fast motion.** The Kalman filter is applied to the gyroscope before integration, so the estimate lags the real motion. In simulation the lag reached about 3.4° in roll, 1.8° in pitch and 7.8° in yaw at 90 °/s, and the estimate settles roughly 0.5 s after the motion stops. Integrating the raw gyroscope instead would likely reduce it and is a possible improvement.
+- Results so far come from simulation. The system has not been validated on real hardware yet.
 - The sensor must be still during calibration. Otherwise the calibration will not finish.
 - The firmware applies accelerometer offsets only if the board starts flat with Z up. Otherwise only the gyroscope bias is corrected.
 - The 3D model assumes the aircraft nose points along +Y. The model orientation relative to the physical sensor mounting is not adjustable in the interface.
