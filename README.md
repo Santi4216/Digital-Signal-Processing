@@ -126,6 +126,8 @@ Default scenario, real firmware running against the simulated sensor (`--source 
 | Max angle error at rest | roll 0.14°, pitch 0.09°, yaw 0.03° |
 | Max angle error while rotating (up to 30 °/s roll, 20 °/s pitch, 90 °/s yaw) | roll 3.4°, pitch 1.8°, yaw 7.8° |
 
+The suite was also run on Windows (Python 3.11) with the Python generator and the real GUI window: 28 of 28 checks passed. The firmware-compiled mode has been run on Linux only.
+
 These numbers come from **simulated data**, not from the physical board. They show that the software behaves as designed; real-sensor performance has not been measured yet.
 
 ## Known limitations
